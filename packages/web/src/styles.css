@@ -1,0 +1,53 @@
+/* styles.css */
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html {
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    background-color: #f9fafb;
+    color: #111827;
+  }
+
+  /* Prevent text selection during rapid POS clicks */
+  .select-none { user-select: none; }
+
+  /* Smooth scrollbars */
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 99px; }
+  ::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
+}
+
+@layer components {
+  /* Brand color utilities */
+  .bg-brand       { background-color: #1A56A0; }
+  .bg-brand-dark  { background-color: #0F2D5E; }
+  .border-brand   { border-color: #1A56A0; }
+  .text-brand     { color: #1A56A0; }
+  .ring-brand     { --tw-ring-color: #1A56A0; }
+
+  /* Focus ring for accessibility */
+  .focus-ring {
+    @apply focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-1;
+  }
+}
+
+@layer utilities {
+  /* POS-specific: no text highlight on rapid table clicks */
+  .pos-grid button { -webkit-tap-highlight-color: transparent; }
+
+  /* Hide scrollbar but keep scrollable */
+  .scroll-hide::-webkit-scrollbar { display: none; }
+  .scroll-hide { -ms-overflow-style: none; scrollbar-width: none; }
+}

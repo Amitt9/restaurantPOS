@@ -1,0 +1,25 @@
+{
+  "name": "restaurant-os",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev -w @rms/api\" \"npm run dev -w @rms/web\"",
+    "build": "npm run build -w @rms/shared && npm run build -w @rms/api && npm run build -w @rms/web",
+    "db:push": "npm run db:push -w @rms/shared",
+    "db:studio": "npm run db:studio -w @rms/shared",
+    "db:seed": "npm run db:seed -w @rms/shared",
+    "dev:api": "npm run dev -w @rms/api",
+    "dev:web": "npm run dev -w @rms/web"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2",
+    "typescript": "^5.4.5"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.19.12",
+    "@hono/node-ws": "^1.3.0",
+    "hono": "^4.12.10"
+  }
+}
