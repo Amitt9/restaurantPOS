@@ -22,11 +22,13 @@ export default function PosPage() {
   const { user, refreshToken, clearAuth } = useAuthStore();
   const {
     tables, allItems, freq,
-    activeTableNum, pinnedTableNums,
+    activeTableId, activeSessionId, pinnedTableNums,
     tablesLoading, menuLoading, error,
     loadTables, loadMenu,
     selectTable, addItem, setError,
   } = usePosStore();
+
+  const activeTableNum = tables.find(t => t.id === activeTableId)?.number || null;
 
   // ── Boot ─────────────────────────────────────────────────────
   useEffect(() => {
@@ -64,9 +66,9 @@ export default function PosPage() {
   }, [error, setError]);
 
   // ── Add item handler (passed to CommandBar + QuickAdd) ───────
-  const handleAddItem = useCallback(async (menuItemId: number, tableNumber: number, qty = 1) => {
+  const handleAddItem = useCallback(async (menuItemId: number, tableId: number, qty = 1) => {
     try {
-      await addItem(menuItemId, tableNumber, qty);
+      await addItem(menuItemId, tableId, qty);
     } catch {
       // error already set in store
     }
@@ -156,8 +158,8 @@ export default function PosPage() {
       <QuickAddStrip
         allItems={allItems}
         freq={freq}
-        activeTable={activeTableNum}
-        onAdd={menuItemId => activeTableNum && handleAddItem(menuItemId, activeTableNum)}
+        activeTableId={activeTableId}
+        onAdd={handleAddItem}
       />
 
       {/* ── Toast notifications ──────────────────────────────────── */}

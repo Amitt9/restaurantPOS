@@ -7,7 +7,9 @@ import { EmptyState } from "@/components/ui";
 import { cn } from "@/lib/utils";
 
 export const OrdersPanel = memo(() => {
-  const { tables, activeTableNum, pinnedTableNums, selectTable, unpinTable } = usePosStore();
+  const { tables, activeTableId, pinnedTableNums, selectTable, unpinTable } = usePosStore();
+
+  const activeTableNum = tables.find(t => t.id === activeTableId)?.number || null;
 
   // Tables to show: active first, then rest of pinned, all deduplicated, only non-empty
   const visible = [...new Set([
@@ -28,7 +30,7 @@ export const OrdersPanel = memo(() => {
           return (
             <button
               key={n}
-              onClick={() => selectTable(n)}
+              onClick={() => { const t = tables.find(t => t.number === n); if (t) selectTable(t.id); }}
               className={cn(
                 "inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded-full border transition-colors",
                 activeTableNum === n

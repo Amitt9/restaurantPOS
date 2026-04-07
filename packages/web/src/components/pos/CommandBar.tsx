@@ -12,8 +12,6 @@ const ALIASES: Record<string, string> = {
   soup: "Veg Soup", dal: "Dal Makhani", paneer: "Paneer Butter Masala",
 };
 
-interface Suggestion { item: MenuItem; tbl: number; qty: number }
-
 function fuzzyScore(q: string, name: string): number {
   const n = name.toLowerCase();
   if (n === q) return 20;
@@ -38,12 +36,14 @@ function parseInput(raw: string, activeTable: number | null): { tbl: number | nu
   return { tbl, itemQ: rest.trim().toLowerCase(), qty };
 }
 
+interface Suggestion { item: MenuItem; id: number; qty: number }
+
 interface Props {
   activeTable: number | null;
   allItems: MenuItem[];
   tables: TableSummary[];
   clock: string;
-  onAddItem: (menuItemId: number, tableNumber: number, qty: number) => void;
+  onAddItem: (menuItemId: number, tableId: number, qty: number) => void;
   inputRef: React.RefObject<HTMLInputElement>;
 }
 
@@ -58,6 +58,8 @@ export const CommandBar = memo(({ activeTable, allItems, tables, clock, onAddIte
     if (!itemQ) return [];
     const resolvedTbl = tbl ?? activeTable;
     if (!resolvedTbl) return [];
+    const resolvedId = tables.find(t => t.number === resolvedTbl)?.id;
+    if (!resolvedId) return [];
     const aliasName = ALIASES[itemQ];
     const scored = allItems
       .map(i => ({ i, score: fuzzyScore(itemQ, i.name) }))
@@ -68,8 +70,8 @@ export const CommandBar = memo(({ activeTable, allItems, tables, clock, onAddIte
       const found = allItems.find(i => i.name === aliasName);
       if (found) scored.unshift({ i: found, score: 99 });
     }
-    return scored.map(x => ({ item: x.i, tbl: resolvedTbl, qty }));
-  }, [activeTable, allItems]);
+    return scored.map(x => ({ item: x.i, id: resolvedId, qty }));
+  }, [activeTable, allItems, tables]);
 
   function onChange(v: string) {
     setValue(v);
@@ -78,7 +80,7 @@ export const CommandBar = memo(({ activeTable, allItems, tables, clock, onAddIte
   }
 
   function commit(sug: Suggestion) {
-    onAddItem(sug.item.id, sug.tbl, sug.qty);
+    onAddItem(sug.item.id, sug.id, sug.qty);
     setValue(""); setSugs([]); setIdx(-1);
     inputRef.current?.focus();
   }
@@ -93,12 +95,14 @@ export const CommandBar = memo(({ activeTable, allItems, tables, clock, onAddIte
       const { tbl, itemQ, qty } = parseInput(value, activeTable);
       const resolvedTbl = tbl ?? activeTable;
       if (!resolvedTbl) return;
+      const resolvedId = tables.find(t => t.number === resolvedTbl)?.id;
+      if (!resolvedId) return;
       const alias = ALIASES[itemQ];
       const best =
         allItems.find(i => i.name.toLowerCase() === itemQ) ??
         (alias ? allItems.find(i => i.name === alias) : undefined) ??
         allItems.find(i => i.name.toLowerCase().includes(itemQ));
-      if (best) { commit({ item: best, tbl: resolvedTbl, qty }); }
+      if (best) { commit({ item: best, id: resolvedId, qty }); }
       return;
     }
     if (e.key === "Escape") { setSugs([]); setValue(""); inputRef.current?.blur(); }
@@ -135,7 +139,7 @@ export const CommandBar = memo(({ activeTable, allItems, tables, clock, onAddIte
                   <span className="font-medium">{s.item.name}</span>
                   {s.item.isSpecial && <span className="text-xs bg-amber-50 text-amber-700 px-1.5 py-0.5 rounded-md border border-amber-200">Special</span>}
                 </div>
-                <span className="text-xs text-gray-400">{fmt(s.item.pricePaise)} → T{s.tbl} ×{s.qty}</span>
+                <span className="text-xs text-gray-400">{fmt(s.item.pricePaise)} → T{tables.find(t => t.id === s.id)?.number ?? s.id} ×{s.qty}</span>
               </div>
             ))}
             <div className="px-4 py-1.5 text-xs text-gray-400 bg-gray-50 border-t border-gray-100">

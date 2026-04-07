@@ -10,10 +10,10 @@ interface TableCellProps {
   table:    TableSummary;
   isActive: boolean;
   isPinned: boolean;
-  onClick:  () => void;
+  onSelect: () => void;
 }
 
-export const TableCell = memo(({ table, isActive, isPinned, onClick }: TableCellProps) => {
+export const TableCell = memo(({ table, isActive, isPinned, onSelect }: TableCellProps) => {
   const stateStyles = {
     empty:    "bg-white border-gray-200 text-gray-500 hover:border-brand/40 hover:bg-blue-50/30",
     occupied: "bg-green-50 border-green-300 text-green-800 hover:bg-green-100",
@@ -28,7 +28,7 @@ export const TableCell = memo(({ table, isActive, isPinned, onClick }: TableCell
 
   return (
     <button
-      onClick={onClick}
+      onClick={onSelect}
       title={table.status !== "empty" ? `${table.label ?? `T${table.number}`} · ${fmt(table.grandTotalPaise)}` : `Table ${table.number}`}
       className={cn(
         "relative h-10 w-full flex items-center justify-center rounded-lg border-2 font-semibold text-xs",
@@ -60,7 +60,7 @@ interface TablePanelProps {
   tables:       TableSummary[];
   activeNum:    number | null;
   pinnedNums:   number[];
-  onSelect:     (n: number) => void;
+  onSelect:     (id: number) => void;
 }
 
 export const TablePanel = memo(({ tables, activeNum, pinnedNums, onSelect }: TablePanelProps) => {
@@ -104,7 +104,7 @@ export const TablePanel = memo(({ tables, activeNum, pinnedNums, onSelect }: Tab
                   key={t.id} table={t}
                   isActive={activeNum === t.number}
                   isPinned={pinnedNums.includes(t.number)}
-                  onClick={() => onSelect(t.number)}
+                  onSelect={() => onSelect(t.id)}
                 />
               ))}
             </div>

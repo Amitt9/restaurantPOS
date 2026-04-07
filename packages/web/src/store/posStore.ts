@@ -12,7 +12,8 @@ interface PosStore {
   allItems:     MenuItem[];                     // flat list
 
   // ── POS UI state ──────────────────────────────────────────────
-  activeTableNum:  number | null;
+  activeTableId:   number | null;
+  activeSessionId: string | null;
   pinnedTableNums: number[];
   freq:            Record<string, number>;      // itemName → total qty ordered
 
@@ -27,7 +28,7 @@ interface PosStore {
   loadMenu:        () => Promise<void>;
   loadSession:     (sessionId: string) => Promise<void>;
 
-  selectTable:     (num: number) => void;
+  selectTable:     (id: number) => void;
   deselectTable:   () => void;
   pinTable:        (num: number) => void;
   unpinTable:      (num: number) => void;
@@ -36,7 +37,7 @@ interface PosStore {
   clearTable:      (sessionId: string) => Promise<void>;
   generateBill:    (sessionId: string, paymentMode: string, version: number, discountPaise?: number) => Promise<void>;
 
-  addItem:         (menuItemId: number, tableNumber: number, qty?: number) => Promise<void>;
+  addItem:         (menuItemId: number, tableId: number, qty?: number) => Promise<void>;
   changeQty:       (sessionId: string, itemId: string, delta: number, version: number) => Promise<void>;
 
   // WS event handlers
@@ -53,7 +54,8 @@ export const usePosStore = create<PosStore>()((set, get) => ({
   sessions:     {},
   menu:         {},
   allItems:     [],
-  activeTableNum:  null,
+  activeTableId:   null,
+  activeSessionId: null,
   pinnedTableNums: [],
   freq:            {},
   tablesLoading:  false,
@@ -97,11 +99,23 @@ export const usePosStore = create<PosStore>()((set, get) => ({
   },
 
   // ── Table selection ───────────────────────────────────────────
-  selectTable: (num) => {
-    set({ activeTableNum: num });
-    const t = get().tables.find(t => t.number === num);
-    if (t?.sessionId && !get().pinnedTableNums.includes(num)) {
-      set(s => ({ pinnedTableNums: [...s.pinnedTableNums, num] }));
+  selectTable: (id: number) => {
+    const t = get().tables.find(t => t.id === id);
+    if (!t) return;
+
+    set({ activeTableId: id, activeSessionId: t.sessionId || null });
+
+    // If table is empty, create session
+    if (t.status === "empty") {
+      get().seatTable(id);
+      const updated = get().tables.find(t => t.id === id);
+      if (updated?.sessionId) {
+        set({ activeSessionId: updated.sessionId });
+      }
+    }
+
+    if (t.sessionId && !get().pinnedTableNums.includes(t.number)) {
+      set(s => ({ pinnedTableNums: [...s.pinnedTableNums, t.number] }));
       // Lazy-load session if not cached
       if (!get().sessions[t.sessionId]) {
         get().loadSession(t.sessionId);
@@ -109,7 +123,7 @@ export const usePosStore = create<PosStore>()((set, get) => ({
     }
   },
 
-  deselectTable: () => set({ activeTableNum: null }),
+  deselectTable: () => set({ activeTableId: null, activeSessionId: null }),
 
   pinTable: (num) => {
     if (!get().pinnedTableNums.includes(num)) {
@@ -120,7 +134,7 @@ export const usePosStore = create<PosStore>()((set, get) => ({
   unpinTable: (num) => {
     set(s => ({
       pinnedTableNums: s.pinnedTableNums.filter(n => n !== num),
-      activeTableNum: s.activeTableNum === num ? null : s.activeTableNum,
+      activeTableId: s.activeTableId === s.tables.find(t => t.number === num)?.id ? null : s.activeTableId,
     }));
   },
 
@@ -181,15 +195,15 @@ export const usePosStore = create<PosStore>()((set, get) => ({
   },
 
   // ── Item ops (optimistic) ─────────────────────────────────────
-  addItem: async (menuItemId, tableNumber, qty = 1) => {
-    const { tables, sessions, allItems, sessions: sess } = get();
-    let table = tables.find(t => t.number === tableNumber);
+  addItem: async (menuItemId, tableId, qty = 1) => {
+    const { tables, sessions, allItems } = get();
+    let table = tables.find(t => t.id === tableId);
     if (!table) return;
 
     // Auto-seat if no session
     if (!table.sessionId) {
-      await get().seatTable(table.id);
-      table = get().tables.find(t => t.number === tableNumber);
+      await get().seatTable(tableId);
+      table = get().tables.find(t => t.id === tableId);
       if (!table?.sessionId) return;
     }
 
@@ -241,9 +255,10 @@ export const usePosStore = create<PosStore>()((set, get) => ({
 
     // ── Pin + select ───────────────────────────────────────────
     set(s => ({
-      activeTableNum: tableNumber,
-      pinnedTableNums: s.pinnedTableNums.includes(tableNumber)
-        ? s.pinnedTableNums : [...s.pinnedTableNums, tableNumber],
+      activeTableId: tableId,
+      activeSessionId: sessionId,
+      pinnedTableNums: s.pinnedTableNums.includes(table.number)
+        ? s.pinnedTableNums : [...s.pinnedTableNums, table.number],
     }));
 
     // ── Real API call ─────────────────────────────────────────
@@ -389,7 +404,8 @@ export const usePosStore = create<PosStore>()((set, get) => ({
         ),
         sessions: newSessions,
         pinnedTableNums: s.pinnedTableNums.filter(n => n !== tableNumber),
-        activeTableNum: s.activeTableNum === tableNumber ? null : s.activeTableNum,
+        activeTableId: s.activeTableId === tableId ? null : s.activeTableId,
+        activeSessionId: s.activeSessionId === table?.sessionId ? null : s.activeSessionId,
       };
     });
   },

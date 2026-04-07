@@ -14,11 +14,11 @@ const QUICK_CATS: Record<string, string[]> = {
 interface Props {
   allItems:    MenuItem[];
   freq:        Record<string, number>;
-  activeTable: number | null;
-  onAdd:       (menuItemId: number) => void;
+  activeTableId: number | null;
+  onAdd:       (menuItemId: number, tableId: number) => void;
 }
 
-export const QuickAddStrip = memo(({ allItems, freq, activeTable, onAdd }: Props) => {
+export const QuickAddStrip = memo(({ allItems, freq, activeTableId, onAdd }: Props) => {
   const itemMap = useMemo(
     () => Object.fromEntries(allItems.map(i => [i.name, i])),
     [allItems]
@@ -42,8 +42,8 @@ export const QuickAddStrip = memo(({ allItems, freq, activeTable, onAdd }: Props
     if (!item) return null;
     return (
       <button
-        onClick={() => activeTable && onAdd(item.id)}
-        disabled={!activeTable || !item.available}
+        onClick={() => activeTableId && onAdd(item.id, activeTableId)}
+        disabled={!activeTableId || !item.available}
         title={`${item.name} — ${fmt(item.pricePaise)}`}
         className={cn(
           "flex-shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-all active:scale-90",
@@ -81,7 +81,7 @@ export const QuickAddStrip = memo(({ allItems, freq, activeTable, onAdd }: Props
         ))}
       </div>
 
-      {!activeTable && (
+      {!activeTableId && (
         <div className="text-center text-xs text-gray-400 py-1">
           Select a table to enable quick-add
         </div>

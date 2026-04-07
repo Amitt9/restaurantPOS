@@ -7,10 +7,11 @@
  * - All money values stay as paise — never converted here
  */
 
+import axios, { AxiosInstance, AxiosResponse } from "axios";
 import { useAuthStore } from "@/store/authStore";
 import type { AuthResponse } from "@/types";
 
-const BASE = import.meta.env.VITE_API_URL ?? "";
+const BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:3001";
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) {
@@ -18,7 +19,41 @@ export class ApiError extends Error {
   }
 }
 
+const apiClient: AxiosInstance = axios.create({
+  baseURL: BASE,
+  headers: { "Content-Type": "application/json" },
+});
+
+// Request interceptor to add auth header
+apiClient.interceptors.request.use((config) => {
+  const token = useAuthStore.getState().accessToken;
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+// Response interceptor for auth refresh
 let refreshPromise: Promise<string> | null = null;
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    if (error.response?.status === 401) {
+      try {
+        const newToken = await refreshAccessToken();
+        error.config.headers.Authorization = `Bearer ${newToken}`;
+        return apiClient.request(error.config);
+      } catch {
+        useAuthStore.getState().clearAuth();
+        window.location.href = "/login";
+        throw new ApiError(401, "UNAUTHORIZED", "Session expired");
+      }
+    }
+    const err = error.response?.data;
+    throw new ApiError(error.response?.status ?? 500, err?.code ?? "ERROR", err?.error ?? "Request failed");
+  }
+);
 
 async function refreshAccessToken(): Promise<string> {
   if (refreshPromise) return refreshPromise;
@@ -27,66 +62,17 @@ async function refreshAccessToken(): Promise<string> {
     const refreshToken = useAuthStore.getState().refreshToken;
     if (!refreshToken) throw new ApiError(401, "NO_REFRESH", "No refresh token");
 
-    const res = await fetch(`${BASE}/api/auth/refresh`, {
-      method:  "POST",
-      headers: { "Content-Type": "application/json" },
-      body:    JSON.stringify({ refreshToken }),
-    });
-
-    if (!res.ok) {
-      useAuthStore.getState().clearAuth();
-      window.location.href = "/login";
-      throw new ApiError(401, "REFRESH_FAILED", "Session expired");
-    }
-
-    const data: Pick<AuthResponse, "accessToken"> & { user: AuthResponse["user"] } = await res.json();
-    useAuthStore.getState().setAccessToken(data.accessToken);
-    return data.accessToken;
+    const res = await axios.post<{ accessToken: string; user: AuthResponse["user"] }>(`${BASE}/api/auth/refresh`, { refreshToken });
+    useAuthStore.getState().setAccessToken(res.data.accessToken);
+    return res.data.accessToken;
   })().finally(() => { refreshPromise = null; });
 
   return refreshPromise;
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = useAuthStore.getState().accessToken;
-
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-    ...(init.headers as Record<string, string> ?? {}),
-  };
-  if (token) headers["Authorization"] = `Bearer ${token}`;
-
-  const res = await fetch(`${BASE}${path}`, { ...init, headers });
-
-  // Silent refresh on 401
-  if (res.status === 401) {
-    try {
-      const newToken = await refreshAccessToken();
-      headers["Authorization"] = `Bearer ${newToken}`;
-      const retried = await fetch(`${BASE}${path}`, { ...init, headers });
-      if (!retried.ok) {
-        const err = await retried.json().catch(() => ({}));
-        throw new ApiError(retried.status, err.code ?? "ERROR", err.error ?? "Request failed");
-      }
-      return retried.status === 204 ? undefined as T : retried.json();
-    } catch {
-      useAuthStore.getState().clearAuth();
-      window.location.href = "/login";
-      throw new ApiError(401, "UNAUTHORIZED", "Session expired");
-    }
-  }
-
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new ApiError(res.status, err.code ?? "ERROR", err.error ?? "Request failed");
-  }
-
-  return res.status === 204 ? undefined as T : res.json();
-}
-
 export const api = {
-  get:    <T>(path: string)                          => request<T>(path),
-  post:   <T>(path: string, body?: unknown)          => request<T>(path, { method: "POST",   body: JSON.stringify(body) }),
-  patch:  <T>(path: string, body?: unknown)          => request<T>(path, { method: "PATCH",  body: JSON.stringify(body) }),
-  delete: <T = void>(path: string)                   => request<T>(path, { method: "DELETE" }),
+  get:    <T>(path: string) => apiClient.get<T>(path).then(r => r.data),
+  post:   <T>(path: string, body?: unknown) => apiClient.post<T>(path, body).then(r => r.data),
+  patch:  <T>(path: string, body?: unknown) => apiClient.patch<T>(path, body).then(r => r.data),
+  delete: <T = void>(path: string) => apiClient.delete<T>(path).then(r => r.data),
 };
